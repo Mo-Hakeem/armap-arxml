@@ -23,7 +23,9 @@
     "commands": [
       { "command": "armap.diff", "title": "ArmMap: Semantic Diff with Another ARXML", "icon": "$(diff)" },
       { "command": "armap.validate", "title": "ArmMap: Validate ARXML", "icon": "$(check)" },
-      { "command": "armap.query", "title": "ArmMap: Query Element by Short Name", "icon": "$(search)" }
+      { "command": "armap.query", "title": "ArmMap: Query Element by Short Name", "icon": "$(search)" },
+      { "command": "armap.setValue", "title": "ArmMap: Set Element VALUE", "icon": "$(edit)" },
+      { "command": "armap.deleteElement", "title": "ArmMap: Delete Element", "icon": "$(trash)" }
     ],
     "menus": {
       "editor/title": [

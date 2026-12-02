@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { analyzeArxml, diffArxml, parseXml, findAll, shortName, local } from './parser';
+import { analyzeArxml, diffArxml, parseXml, findAll, findByShortName, shortName, local, setElementValue, deleteElement, XmlNode } from './parser';
 import { arxmlHtml, diffHtml } from './webview';
 
 const viewType = 'armap.arxmlView';
@@ -50,6 +50,16 @@ async function doQuery(uri: vscode.Uri) {
   ch.show();
 }
 
+async function pickNode(nodes: XmlNode[], placeHolder: string): Promise<XmlNode | undefined> {
+  const items = nodes.map((n, i) => ({
+    label: `${local(n.tag)} "${shortName(n) ?? '?'}"`,
+    description: `@${n.start}`,
+    node: n,
+  }));
+  const pick = await vscode.window.showQuickPick(items, { placeHolder });
+  return pick?.node;
+}
+
 class ArxmlProvider implements vscode.CustomReadonlyEditorProvider {
   openCustomDocument(uri: vscode.Uri): vscode.CustomDocument {
     return { uri, dispose: () => {} };
@@ -84,6 +94,52 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('armap.query', async (uri?: vscode.Uri) => {
       const target = uri ?? vscode.window.activeTextEditor?.document.uri;
       if (target) await doQuery(target);
+    }),
+    vscode.commands.registerCommand('armap.setValue', async (uri?: vscode.Uri) => {
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      if (!target) return;
+      const doc = await vscode.workspace.openTextDocument(target);
+      const name = await vscode.window.showInputBox({ prompt: 'SHORT-NAME of element to edit' });
+      if (!name) return;
+      const hits = findByShortName(parseXml(doc.getText()), name);
+      if (!hits.length) { vscode.window.showWarningMessage(`ArmMap: no element "${name}"`); return; }
+      const pick = hits.length === 1 ? hits[0]
+        : await pickNode(hits, `Elements named "${name}"`);
+      if (!pick) return;
+      const cur = pick.children.find((c) => local(c.tag) === 'VALUE')?.text.trim() ?? '';
+      const val = await vscode.window.showInputBox({ prompt: `New VALUE for ${name}`, value: cur });
+      if (val === undefined) return;
+      const next = setElementValue(doc.getText(), pick, val);
+      if (next === null) { vscode.window.showErrorMessage('ArmMap: could not locate edit span'); return; }
+      const edit = new vscode.WorkspaceEdit();
+      const full = new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
+      edit.replace(doc.uri, full, next);
+      await vscode.workspace.applyEdit(edit);
+      await doc.save();
+      vscode.window.showInformationMessage(`ArmMap: ${name} VALUE updated`);
+    }),
+    vscode.commands.registerCommand('armap.deleteElement', async (uri?: vscode.Uri) => {
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      if (!target) return;
+      const doc = await vscode.workspace.openTextDocument(target);
+      const name = await vscode.window.showInputBox({ prompt: 'SHORT-NAME of element to delete' });
+      if (!name) return;
+      const hits = findByShortName(parseXml(doc.getText()), name);
+      if (!hits.length) { vscode.window.showWarningMessage(`ArmMap: no element "${name}"`); return; }
+      const pick = hits.length === 1 ? hits[0]
+        : await pickNode(hits, `Elements named "${name}"`);
+      if (!pick) return;
+      const ok = await vscode.window.showWarningMessage(
+        `Delete element "${name}" and its subtree?`, { modal: true }, 'Delete');
+      if (ok !== 'Delete') return;
+      const next = deleteElement(doc.getText(), pick);
+      if (next === null) { vscode.window.showErrorMessage('ArmMap: could not locate delete span'); return; }
+      const edit = new vscode.WorkspaceEdit();
+      const full = new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
+      edit.replace(doc.uri, full, next);
+      await vscode.workspace.applyEdit(edit);
+      await doc.save();
+      vscode.window.showInformationMessage(`ArmMap: ${name} deleted`);
     }),
   );
 }

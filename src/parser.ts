@@ -5,6 +5,8 @@ export interface XmlNode {
   attrs: Record<string, string>;
   children: XmlNode[];
   text: string;
+  start?: number; // offset of '<' in source
+  end?: number;   // offset just past matching '>'
 }
 
 export function parseXml(src: string): XmlNode {
@@ -40,7 +42,13 @@ export function parseXml(src: string): XmlNode {
       const name = src.slice(lt + 2, e).trim();
       // pop to matching tag
       for (let s = stack.length - 1; s > 0; s--) {
-        if (stack[s].tag === name) { stack.length = s; break; }
+        if (stack[s].tag === name) {
+          const done = stack[s];
+          const closeEnd = src.indexOf('>', lt + 2);
+          done.end = closeEnd < 0 ? n : closeEnd + 1;
+          stack.length = s;
+          break;
+        }
       }
       i = e + 1;
       continue;
@@ -61,7 +69,7 @@ export function parseXml(src: string): XmlNode {
       j += am[0].length;
     }
     const selfClosed = src[j - 2] === '/' && src[j - 1] === '>';
-    const node: XmlNode = { tag, attrs, children: [], text: '' };
+    const node: XmlNode = { tag, attrs, children: [], text: '', start: lt, end: j };
     top().children.push(node);
     if (!selfClosed) stack.push(node);
     i = j;
@@ -208,4 +216,53 @@ export function diffArxml(aXml: string, bXml: string): ArxmlDiff {
     removed: [...a.keys()].filter((k) => !b.has(k)).sort(),
     changed: [...a.keys()].filter((k) => b.has(k) && a.get(k) !== b.get(k)).sort(),
   };
+}
+
+// ---------- round-trip-safe edit (text-splice; never reserializes) ----------
+
+export function findByShortName(root: XmlNode, name: string): XmlNode[] {
+  const out: XmlNode[] = [];
+  const walk = (el: XmlNode) => {
+    if (shortName(el) === name) out.push(el);
+    for (const c of el.children) walk(c);
+  };
+  walk(root);
+  return out;
+}
+
+function escXml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Replace (or insert) the <VALUE> child of `parent`. Returns new XML or null. */
+export function setElementValue(xml: string, parent: XmlNode, value: string): string | null {
+  if (parent.start === undefined || parent.end === undefined) return null;
+  const v = children(parent, 'VALUE')[0];
+  if (v && v.start !== undefined && v.end !== undefined) {
+    const openEnd = xml.indexOf('>', v.start) + 1;
+    const closeStart = xml.lastIndexOf('</', v.end - 1);
+    if (openEnd <= 0 || closeStart < openEnd) return null;
+    return xml.slice(0, openEnd) + escXml(value) + xml.slice(closeStart);
+  }
+  // no VALUE child — insert before parent's close tag
+  const closeStart = xml.lastIndexOf('</', parent.end - 1);
+  if (closeStart < parent.start) return null;
+  const indent = /\n([ \t]*)<\/[^>]+>\s*$/.exec(xml.slice(parent.start, closeStart + 2))?.[1] ?? '  ';
+  return xml.slice(0, closeStart) + `<VALUE>${escXml(value)}</VALUE>\n${indent}` + xml.slice(closeStart);
+}
+
+/** Remove an element span; also drops a now-empty whitespace-only line. */
+export function deleteElement(xml: string, node: XmlNode): string | null {
+  if (node.start === undefined || node.end === undefined) return null;
+  let s = node.start, e = node.end;
+  // extend to include leading indent + trailing newline if the line becomes empty
+  const lineStart = xml.lastIndexOf('\n', s - 1) + 1;
+  const between = xml.slice(lineStart, s);
+  const lineEnd = xml.indexOf('\n', e);
+  const after = lineEnd < 0 ? '' : xml.slice(e, lineEnd);
+  if (/^[ \t]*$/.test(between) && /^[ \t]*$/.test(after)) {
+    s = lineStart;
+    e = lineEnd < 0 ? xml.length : lineEnd + 1;
+  }
+  return xml.slice(0, s) + xml.slice(e);
 }
