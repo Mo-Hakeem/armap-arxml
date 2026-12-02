@@ -1,0 +1,37 @@
+{
+  "name": "armap-arxml",
+  "displayName": "ArmMap — AUTOSAR ARXML Analyzer",
+  "description": "Parse, validate, browse, and semantically diff AUTOSAR .arxml files: ADMIN-DATA, ECUC-MODULES, SYSTEM-MAPPING tree view with diagnostics.",
+  "version": "0.1.0",
+  "publisher": "MohamedHakeem",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Mo-Hakeem/armap-arxml.git" },
+  "keywords": ["arxml", "autosar", "ecu", "ecuc", "diagnostics", "diff"],
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Visualization", "Other"],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "armap.arxmlView",
+        "displayName": "ArmMap Analyzer",
+        "selector": [{ "filenamePattern": "*.arxml" }],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      { "command": "armap.diff", "title": "ArmMap: Semantic Diff with Another ARXML", "icon": "$(diff)" },
+      { "command": "armap.validate", "title": "ArmMap: Validate ARXML", "icon": "$(check)" },
+      { "command": "armap.query", "title": "ArmMap: Query Element by Short Name", "icon": "$(search)" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "armap.diff", "when": "resourceExtname == .arxml", "group": "navigation" },
+        { "command": "armap.validate", "when": "resourceExtname == .arxml", "group": "1_modification" }
+      ]
+    }
+  },
+  "scripts": { "vscode:prepublish": "npm run compile", "compile": "tsc -p ./", "watch": "tsc -watch -p ./", "test": "npm run compile && node --test test/" },
+  "devDependencies": { "@types/node": "^20.0.0", "@types/vscode": "^1.85.0", "typescript": "^5.4.0" }
+}

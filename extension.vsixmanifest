@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+  <Metadata>
+    <Identity Language="en-US" Id="armap-arxml" Version="0.1.0" Publisher="MohamedHakeem" />
+    <DisplayName>ArmMap — AUTOSAR ARXML Analyzer</DisplayName>
+    <Description xml:space="preserve">Parse, validate, browse, and semantically diff AUTOSAR .arxml files: ADMIN-DATA, ECUC-MODULES, SYSTEM-MAPPING tree view with diagnostics.</Description>
+    <Tags>arxml,autosar,ecu,ecuc,diagnostics,diff</Tags>
+    <Categories>Visualization,Other</Categories>
+    <GalleryFlags>Public</GalleryFlags>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value="" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace" />
+      <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value="" />
+    </Properties>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Code" />
+  </Installation>
+  <Dependencies />
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension.vsixmanifest" Addressable="true" />
+  </Asset>
+</PackageManifest>
